@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slowly</title>
+<meta name="claude:search" content="Slowly is a calm timer app that invites you to slow down. A large soft orb pulses slowly like a breath while a countdown runs, with a ribbon showing where you are in the day. Similar to a breathing or mindfulness timer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400&family=DM+Sans:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#e8eeec; --ink:#22332f; --mute:#5d716b; --line:#c5d3cf;
+  --orb1:#f3d3bd; --orb2:#a6cfc4; --orb3:#b9b4de; --glow:rgba(130,190,175,.45);
+  --ring:rgba(60,100,90,.28); --chip:#dbe6e3; --chipOn:#22332f; --chipOnInk:#e8eeec;
+  --s:0;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121827; --ink:#e6e9f4; --mute:#8d97b3; --line:#2a334b;
+    --orb1:#f0b9a0; --orb2:#7fb2d6; --orb3:#a995e0; --glow:rgba(130,150,230,.40);
+    --ring:rgba(190,200,255,.25); --chip:#1d2538; --chipOn:#e6e9f4; --chipOnInk:#121827;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121827; --ink:#e6e9f4; --mute:#8d97b3; --line:#2a334b;
+  --orb1:#f0b9a0; --orb2:#7fb2d6; --orb3:#a995e0; --glow:rgba(130,150,230,.40);
+  --ring:rgba(190,200,255,.25); --chip:#1d2538; --chipOn:#e6e9f4; --chipOnInk:#121827;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*{box-sizing:border-box}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:'DM Sans',system-ui,sans-serif;display:flex;flex-direction:column;align-items:center}
+main{width:100%;max-width:440px;padding:28px 22px 36px;display:flex;flex-direction:column;align-items:center;gap:22px}
+h1{margin:0;font:300 1.05rem/1 'Fraunces',Georgia,serif;letter-spacing:.04em;color:var(--mute)}
+.stage{position:relative;width:min(78vw,320px);aspect-ratio:1;margin-top:6px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.track{fill:none;stroke:var(--line);stroke-width:1.5}
+.prog{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;opacity:.55}
+.orb,.r{position:absolute;inset:15%;border-radius:50%}
+.r{border:1px solid var(--ring)}
+.orb{background:radial-gradient(circle at 32% 28%,var(--orb1),var(--orb2) 55%,var(--orb3));box-shadow:0 0 calc(30px + 60px*var(--s)) calc(4px + 14px*var(--s)) var(--glow);display:grid;place-items:center;text-align:center}
+.time{font:300 clamp(2.4rem,13vw,3.4rem)/1 'Fraunces',Georgia,serif;color:#1d2b28;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.hint{position:absolute;left:0;right:0;bottom:16%;font-size:.82rem;color:#1d2b28;opacity:.7}
+.say{min-height:1.4em;font:300 1.2rem/1.4 'Fraunces',Georgia,serif;text-align:center;color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.lab{font-size:.8rem;color:var(--mute);margin-bottom:8px;text-align:center}
+button{font:500 .9rem 'DM Sans',system-ui,sans-serif;color:var(--ink);background:var(--chip);border:0;border-radius:999px;padding:10px 16px;cursor:pointer;min-height:44px}
+button[aria-pressed="true"]{background:var(--chipOn);color:var(--chipOnInk)}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.go{background:var(--ink);color:var(--bg);padding:14px 40px;font-size:1rem}
+.ghost{background:transparent;color:var(--mute)}
+.day{width:100%;margin-top:6px}
+.ribbon{position:relative;height:2px;background:var(--line);border-radius:2px;margin:18px 6px 10px}
+.fill{position:absolute;left:0;top:0;bottom:0;background:var(--mute);opacity:.5;border-radius:2px}
+.dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--orb2);box-shadow:0 0 calc(4px + 14px*var(--s)) calc(1px + 4px*var(--s)) var(--glow);transform:scale(calc(.85 + .5*var(--s)))}
+.marks{display:flex;justify-content:space-between;font-size:.75rem;color:var(--mute);padding:0 2px}
+.total{text-align:center;font-size:.85rem;color:var(--mute);margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Slowly</h1>
+
+  <div class="stage" id="stage">
+    <svg viewBox="0 0 300 300" aria-hidden="true"><circle class="track" cx="150" cy="150" r="144"/><circle class="prog" id="prog" cx="150" cy="150" r="144" stroke-dasharray="904.8" stroke-dashoffset="904.8"/></svg>
+    <div class="r" id="r1"></div><div class="r" id="r2"></div>
+    <div class="orb" id="orb"><div class="time" id="time" aria-live="off">10:00</div><div class="hint" id="hint">Ready</div></div>
+  </div>
+
+  <div class="say" id="say" aria-live="polite">Nothing to do but be here.</div>
+
+  <div>
+    <div class="lab">How long</div>
+    <div class="row" id="durs">
+      <button data-m="5" aria-pressed="false">5 min</button>
+      <button data-m="10" aria-pressed="true">10 min</button>
+      <button data-m="25" aria-pressed="false">25 min</button>
+      <button data-m="60" aria-pressed="false">1 hour</button>
+    </div>
+  </div>
+  <div>
+    <div class="lab">How slow</div>
+    <div class="row" id="paces">
+      <button data-p="8" aria-pressed="false">Calm</button>
+      <button data-p="12" aria-pressed="true">Slow</button>
+      <button data-p="16" aria-pressed="false">Slower</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="go" id="go">Start</button>
+    <button class="ghost" id="reset">Reset</button>
+  </div>
+
+  <section class="day" aria-label="Your day">
+    <div class="lab">Where you are in the day</div>
+    <div class="ribbon"><div class="fill" id="fill"></div><div class="dot" id="dot"></div></div>
+    <div class="marks"><span>6 am</span><span>Noon</span><span>6 pm</span><span>10 pm</span></div>
+    <div class="total" id="total">No slow minutes yet today.</div>
+  </section>
+</main>
+
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  var root=document.documentElement, orb=$('orb'), r1=$('r1'), r2=$('r2');
+  var dur=10*60000, period=12000, running=false, elapsed=0, startedAt=0, t0=performance.now(), lastShown='';
+  var C=904.8;
+  function fmt(ms){var s=Math.max(0,Math.ceil(ms/1000));return ('0'+Math.floor(s/60)).slice(-2)+':'+('0'+(s%60)).slice(-2)}
+  function dayKey(){var d=new Date();return 'slowly:'+d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+  var today=0;
+  try{today=parseFloat(localStorage.getItem(dayKey()))||0}catch(e){}
+  function showTotal(){
+    var m=Math.round(today);
+    $('total').textContent=m>0?(m+(m===1?' slow minute':' slow minutes')+' today.'):'No slow minutes yet today.';
+  }
+  function addMinutes(ms){
+    today+=ms/60000;
+    try{localStorage.setItem(dayKey(),String(today))}catch(e){}
+    showTotal();
+  }
+  function setText(el,t){if(el.textContent!==t)el.textContent=t}
+  function chime(){
+    try{
+      var A=window.AudioContext||window.webkitAudioContext; var c=new A();
+      [392,523.25].forEach(function(f,i){
+        var o=c.createOscillator(), g=c.createGain(); o.type='sine'; o.frequency.value=f;
+        var t=c.currentTime+i*0.9; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.12,t+.3); g.gain.exponentialRampToValueAtTime(.0001,t+3);
+        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+3.2);
+      });
+    }catch(e){}
+  }
+  function finish(){
+    addMinutes(dur); running=false; elapsed=0;
+    $('go').textContent='Start again'; setText($('say'),'That was yours. Stay a moment before you go.');
+    setText($('hint'),'Done'); setText($('time'),fmt(dur)); $('prog').setAttribute('stroke-dashoffset',C);
+    chime();
+  }
+  function frame(now){
+    var ph=((now-t0)%period)/period, s=0.5-0.5*Math.cos(2*Math.PI*ph);
+    root.style.setProperty('--s',s.toFixed(3));
+    orb.style.transform='scale('+(0.86+0.22*s).toFixed(4)+')';
+    r1.style.transform='scale('+(0.92+0.30*s).toFixed(4)+')'; r1.style.opacity=(0.9-0.6*s).toFixed(3);
+    r2.style.transform='scale('+(0.92+0.52*s).toFixed(4)+')'; r2.style.opacity=(0.7-0.55*s).toFixed(3);
+    if(running){
+      var e=elapsed+(Date.now()-startedAt);
+      if(e>=dur){finish()}
+      else{
+        setText($('time'),fmt(dur-e));
+        $('prog').setAttribute('stroke-dashoffset',(C*(1-e/dur)).toFixed(1));
+        setText($('hint'),ph<0.5?'Breathe in':'Breathe out');
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  function dayUpdate(){
+    var d=new Date(), h=d.getHours()+d.getMinutes()/60, f=Math.min(1,Math.max(0,(h-6)/16));
+    $('dot').style.left=(f*100)+'%'; $('fill').style.width=(f*100)+'%';
+  }
+  function resetPulse(){t0=performance.now()}
+  $('go').onclick=function(){
+    if(running){
+      elapsed+=Date.now()-startedAt; running=false; this.textContent='Resume';
+      setText($('hint'),'Paused'); setText($('say'),'Paused. No hurry.');
+    }else{
+      if(elapsed===0)resetPulse();
+      startedAt=Date.now(); running=true; this.textContent='Pause';
+      setText($('say'),'Let the pulse set the pace.');
+    }
+  };
+  $('reset').onclick=function(){
+    running=false; elapsed=0; $('go').textContent='Start';
+    setText($('time'),fmt(dur)); setText($('hint'),'Ready'); setText($('say'),'Nothing to do but be here.');
+    $('prog').setAttribute('stroke-dashoffset',C);
+  };
+  function pick(group,attr,fn){
+    $(group).addEventListener('click',function(ev){
+      var b=ev.target.closest('button'); if(!b)return;
+      Array.prototype.forEach.call($(group).children,function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
+      fn(parseFloat(b.getAttribute(attr)));
+    });
+  }
+  pick('durs','data-m',function(m){dur=m*60000; if(!running&&elapsed===0){setText($('time'),fmt(dur))}else{$('reset').onclick()}});
+  pick('paces','data-p',function(p){period=p*1000; resetPulse()});
+  setText($('time'),fmt(dur)); showTotal(); dayUpdate(); setInterval(dayUpdate,30000);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
